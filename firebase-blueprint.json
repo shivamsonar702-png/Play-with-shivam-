@@ -1,0 +1,130 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Private cloud-saved player progress, age level, buddy, high scores, poems completed, and stickers for a signed-in Play with Shivam user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "childName": {
+          "type": "string",
+          "description": "Player display nickname shown in the learning garden.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "buddy": {
+          "type": "string",
+          "description": "Selected animal or rocket mascot buddy.",
+          "enum": ["fox", "owl", "lion", "frog", "rocket"]
+        },
+        "level": {
+          "type": "string",
+          "description": "Selected age difficulty tier from ages 3 to 16.",
+          "enum": ["sprouts", "stars", "explorers", "legends"]
+        },
+        "stars": {
+          "type": "integer",
+          "description": "Total stars earned across poems and games (0 to 100000)."
+        },
+        "poemsCompleted": {
+          "type": "array",
+          "description": "Bounded list of completed poem IDs (max 20)."
+        },
+        "wordsSpelled": {
+          "type": "integer",
+          "description": "Total words spelled in ABC Spell Blocks."
+        },
+        "patternsSolved": {
+          "type": "integer",
+          "description": "Total puzzles solved in Color & Pattern Train."
+        },
+        "starCatcherBest": {
+          "type": "integer",
+          "description": "Best score in Star Catcher."
+        },
+        "bikeRunnerBest": {
+          "type": "integer",
+          "description": "Best score in Turbo Bike Runner."
+        },
+        "jungleRunnerBest": {
+          "type": "integer",
+          "description": "Best score in Jungle Dash."
+        },
+        "carRacerBest": {
+          "type": "integer",
+          "description": "Best score in Highway Turbo."
+        },
+        "meteorArcadeBest": {
+          "type": "integer",
+          "description": "Best score in Meteor Blaster."
+        },
+        "brickBreakerBest": {
+          "type": "integer",
+          "description": "Best score in Brick Breaker Blitz."
+        },
+        "mathSprintBest": {
+          "type": "integer",
+          "description": "Best score in Math Sprint."
+        },
+        "memoryMatchesWon": {
+          "type": "integer",
+          "description": "Total Memory Match boards won."
+        },
+        "triviaSolved": {
+          "type": "integer",
+          "description": "Total Brain & Trivia Quest questions solved."
+        },
+        "unlockedStickers": {
+          "type": "array",
+          "description": "Bounded list of unlocked sticker IDs (max 24)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile document was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile document was last synced."
+        }
+      },
+      "required": [
+        "ownerId",
+        "childName",
+        "buddy",
+        "level",
+        "stars",
+        "poemsCompleted",
+        "wordsSpelled",
+        "patternsSolved",
+        "starCatcherBest",
+        "bikeRunnerBest",
+        "jungleRunnerBest",
+        "carRacerBest",
+        "meteorArcadeBest",
+        "brickBreakerBest",
+        "mathSprintBest",
+        "memoryMatchesWon",
+        "triviaSolved",
+        "unlockedStickers",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/PlayerProfile"
+      },
+      "description": "Owner-only private progress document containing no email or phone PII."
+    }
+  }
+}

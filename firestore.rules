@@ -1,0 +1,164 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isNonNegBoundedInt(val, maxVal) {
+      return val is int && val >= 0 && val <= maxVal;
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= 64));
+    }
+
+    // --- Validation Blueprint (matches firebase-blueprint.json) ---
+    function isValidPlayerProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'childName',
+          'buddy',
+          'level',
+          'stars',
+          'poemsCompleted',
+          'wordsSpelled',
+          'patternsSolved',
+          'starCatcherBest',
+          'bikeRunnerBest',
+          'jungleRunnerBest',
+          'carRacerBest',
+          'meteorArcadeBest',
+          'brickBreakerBest',
+          'mathSprintBest',
+          'memoryMatchesWon',
+          'triviaSolved',
+          'unlockedStickers',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'childName',
+          'buddy',
+          'level',
+          'stars',
+          'poemsCompleted',
+          'wordsSpelled',
+          'patternsSolved',
+          'starCatcherBest',
+          'bikeRunnerBest',
+          'jungleRunnerBest',
+          'carRacerBest',
+          'meteorArcadeBest',
+          'brickBreakerBest',
+          'mathSprintBest',
+          'memoryMatchesWon',
+          'triviaSolved',
+          'unlockedStickers',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.childName is string
+        && data.childName.size() >= 1
+        && data.childName.size() <= 24
+        && data.buddy in ['fox', 'owl', 'lion', 'frog', 'rocket']
+        && data.level in ['sprouts', 'stars', 'explorers', 'legends']
+        && isNonNegBoundedInt(data.stars, 100000)
+        && isBoundedStringList(data.poemsCompleted, 20)
+        && isNonNegBoundedInt(data.wordsSpelled, 100000)
+        && isNonNegBoundedInt(data.patternsSolved, 100000)
+        && isNonNegBoundedInt(data.starCatcherBest, 1000000)
+        && isNonNegBoundedInt(data.bikeRunnerBest, 1000000)
+        && isNonNegBoundedInt(data.jungleRunnerBest, 1000000)
+        && isNonNegBoundedInt(data.carRacerBest, 1000000)
+        && isNonNegBoundedInt(data.meteorArcadeBest, 1000000)
+        && isNonNegBoundedInt(data.brickBreakerBest, 1000000)
+        && isNonNegBoundedInt(data.mathSprintBest, 1000000)
+        && isNonNegBoundedInt(data.memoryMatchesWon, 100000)
+        && isNonNegBoundedInt(data.triviaSolved, 100000)
+        && isBoundedStringList(data.unlockedStickers, 24)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- /users/{userId} : Owner-only private cloud progress ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidPlayerProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidPlayerProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'childName',
+          'buddy',
+          'level',
+          'stars',
+          'poemsCompleted',
+          'wordsSpelled',
+          'patternsSolved',
+          'starCatcherBest',
+          'bikeRunnerBest',
+          'jungleRunnerBest',
+          'carRacerBest',
+          'meteorArcadeBest',
+          'brickBreakerBest',
+          'mathSprintBest',
+          'memoryMatchesWon',
+          'triviaSolved',
+          'unlockedStickers',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+    }
+  }
+}

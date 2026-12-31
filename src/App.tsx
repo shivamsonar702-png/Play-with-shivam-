@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import { BikeRunnerGame } from './components/BikeRunnerGame';
 import { BrickBreakerGame } from './components/BrickBreakerGame';
 import { CarRacerGame } from './components/CarRacerGame';
+import { CloudAccountButton } from './components/CloudAccountButton';
 import { JungleRunnerGame } from './components/JungleRunnerGame';
 import { LoadingScreen } from './components/LoadingScreen';
 import { MathSprintGame } from './components/MathSprintGame';
@@ -17,9 +19,11 @@ import { BuddyIcon, StarIcon } from './components/StoryIcons';
 import { TriviaQuestGame } from './components/TriviaQuestGame';
 import { VolumePopover } from './components/VolumePopover';
 import { WelcomePopup } from './components/WelcomePopup';
+import { auth, googleProvider } from './firebase';
 import { ActivityFilter, AgeLevel, AppPhase, BuddyId, PlayerProgress, ScreenRoute } from './types';
 import { calculateArcadeStars, calculateBikeStars } from './utils/arcadeLogic';
 import { playAudio, StoryVoiceId } from './utils/audio';
+import { getProgressFingerprint, loadCloudProgress, mergeProgress, saveCloudProgress } from './utils/cloudSync';
 import { calculateGameStars } from './utils/extraGamesLogic';
 import { computeUnlockedStickers, loadProgress, saveProgress } from './utils/gameLogic';
 
@@ -46,6 +50,16 @@ export default function App() {
   const [voice, setVoice] = useState<StoryVoiceId>(() => playAudio.getVoice());
   const [showProfilePopup, setShowProfilePopup] = useState(false);
   const [progress, setProgress] = useState<PlayerProgress>(() => loadProgress());
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [syncState, setSyncState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [syncError, setSyncError] = useState<string | null>(null);
+
+  const cloudDocExistsRef = useRef(false);
+  const lastSyncedFingerprintRef = useRef<string | null>(null);
+  const hydratedUidRef = useRef<string | null>(null);
+  const progressRef = useRef(progress);
+  progressRef.current = progress;
 
   useEffect(() => {
     if (CANVAS_ROUTES.has(route) && phase === 'playing') return;
@@ -55,6 +69,113 @@ export default function App() {
   useEffect(() => {
     saveProgress(progress);
   }, [progress]);
+
+  // Subscribe to Firebase Auth readiness and hydrate cloud profile on sign-in
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+
+      if (!nextUser) {
+        cloudDocExistsRef.current = false;
+        lastSyncedFingerprintRef.current = null;
+        hydratedUidRef.current = null;
+        setSyncState('idle');
+        setSyncError(null);
+        return;
+      }
+
+      if (hydratedUidRef.current === nextUser.uid) return;
+      hydratedUidRef.current = nextUser.uid;
+      setSyncState('saving');
+      setSyncError(null);
+
+      try {
+        const cloud = await loadCloudProgress(nextUser.uid);
+        const currentLocal = progressRef.current;
+        if (cloud) {
+          cloudDocExistsRef.current = true;
+          const merged = mergeProgress(currentLocal, cloud);
+          const cloudFp = getProgressFingerprint(cloud);
+          const mergedFp = getProgressFingerprint(merged);
+          setProgress(merged);
+          if (mergedFp !== cloudFp) {
+            await saveCloudProgress(nextUser.uid, merged, true);
+          }
+          lastSyncedFingerprintRef.current = mergedFp;
+        } else {
+          cloudDocExistsRef.current = false;
+          await saveCloudProgress(nextUser.uid, currentLocal, false);
+          cloudDocExistsRef.current = true;
+          lastSyncedFingerprintRef.current = getProgressFingerprint(currentLocal);
+        }
+        setSyncState('saved');
+      } catch (err) {
+        console.error('Cloud hydration failed:', err);
+        setSyncState('error');
+        setSyncError('Cloud sync paused — local progress is safe.');
+      }
+    });
+    return unsubscribe;
+  }, []);
+
+  // Debounced cloud save (skips no-op writes and never runs while signed out)
+  useEffect(() => {
+    if (!authReady || !user || hydratedUidRef.current !== user.uid) return;
+    const fp = getProgressFingerprint(progress);
+    if (fp === lastSyncedFingerprintRef.current) return;
+
+    const timer = window.setTimeout(async () => {
+      setSyncState('saving');
+      setSyncError(null);
+      try {
+        await saveCloudProgress(user.uid, progress, cloudDocExistsRef.current);
+        cloudDocExistsRef.current = true;
+        lastSyncedFingerprintRef.current = fp;
+        setSyncState('saved');
+      } catch (err) {
+        console.error('Cloud save failed:', err);
+        setSyncState('error');
+        setSyncError('Could not save right now. Will retry on next change.');
+      }
+    }, 1500);
+
+    return () => window.clearTimeout(timer);
+  }, [authReady, user, progress]);
+
+  const handleGoogleSignIn = useCallback(async () => {
+    setSyncError(null);
+    try {
+      await signInWithPopup(auth, googleProvider);
+      playAudio.playSuccess();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Sign-in cancelled.';
+      setSyncError(msg.includes('popup-closed') ? 'Sign-in popup was closed.' : 'Could not sign in with Google.');
+    }
+  }, []);
+
+  const handleGoogleSignOut = useCallback(async () => {
+    await signOut(auth);
+    playAudio.playTap();
+  }, []);
+
+  const handleSyncNow = useCallback(async () => {
+    if (!user) return;
+    setSyncState('saving');
+    setSyncError(null);
+    try {
+      const current = progressRef.current;
+      await saveCloudProgress(user.uid, current, cloudDocExistsRef.current);
+      cloudDocExistsRef.current = true;
+      lastSyncedFingerprintRef.current = getProgressFingerprint(current);
+      setSyncState('saved');
+      playAudio.playSuccess();
+    } catch (err) {
+      console.error('Manual cloud sync failed:', err);
+      setSyncState('error');
+      setSyncError('Could not reach cloud save right now.');
+    }
+  }, [user]);
 
   const applyProgressUpdate = useCallback((updater: (prev: PlayerProgress) => PlayerProgress) => {
     setProgress((prev) => {
@@ -299,6 +420,15 @@ export default function App() {
               onToggleMute={handleToggleMute}
               onVoiceChange={handleVoiceChange}
             />
+            <CloudAccountButton
+              user={user}
+              authReady={authReady}
+              syncState={syncState}
+              errorMessage={syncError}
+              onSignIn={handleGoogleSignIn}
+              onSignOut={handleGoogleSignOut}
+              onSyncNow={handleSyncNow}
+            />
             <button
               type="button"
               onClick={() => {
@@ -427,7 +557,7 @@ export default function App() {
 
       {/* Quiet footer */}
       <footer className="border-t border-[#E5DCCB] py-5 text-center text-xs font-semibold text-[#526072]">
-        Play with Shivam · Ages 3–16 · Running, cars, bikes, arcade, math, memory &amp; poems saved on this device
+        Play with Shivam · Ages 3–16 · {user ? 'Cloud progress synced with your Google account' : 'Sign in anytime to sync stars & high scores across devices'}
       </footer>
 
       {(phase === 'welcome' || showProfilePopup) && (
