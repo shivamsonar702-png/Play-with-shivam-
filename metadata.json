@@ -1,0 +1,6 @@
+{
+  "name": "Play with Shivam",
+  "description": "A joyful storybook learning playground for kids featuring read-along poems, counting games, word building, and pattern puzzles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

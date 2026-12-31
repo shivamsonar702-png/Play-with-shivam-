@@ -1,0 +1,195 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fredoka", system-ui, -apple-system, sans-serif;
+  --font-sans: "Nunito", system-ui, -apple-system, sans-serif;
+
+  --color-cream: #FAF7F0;
+  --color-surface: #FFFFFF;
+  --color-parchment: #F3EDE0;
+  --color-ink: #1E293B;
+  --color-ink-muted: #526072;
+  --color-border-warm: #E5DCCB;
+
+  --color-emerald-play: #15803D;
+  --color-emerald-soft: #ECFDF3;
+  --color-amber-play: #D97706;
+  --color-amber-soft: #FEF3C7;
+  --color-sky-play: #0284C7;
+  --color-sky-soft: #E0F2FE;
+  --color-berry-play: #E11D48;
+  --color-berry-soft: #FFE4E6;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-cream);
+    color: var(--color-ink);
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+/* Compositor-only storybook motion */
+@keyframes float-gentle {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(2deg);
+  }
+}
+
+@keyframes float-slow {
+  0%, 100% {
+    transform: translateX(0px) translateY(0px);
+  }
+  50% {
+    transform: translateX(12px) translateY(-5px);
+  }
+}
+
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.94) translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0px);
+  }
+}
+
+@keyframes wiggle-soft {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-4deg);
+  }
+  75% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes bounce-hop {
+  0%, 100% {
+    transform: translateY(0px) scaleY(1);
+  }
+  45% {
+    transform: translateY(-14px) scaleY(1.06);
+  }
+  70% {
+    transform: translateY(0px) scaleY(0.95);
+  }
+}
+
+@keyframes shimmer-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+@keyframes confetti-fall {
+  0% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(120px) rotate(260deg) scale(0.6);
+  }
+}
+
+.animate-float-gentle {
+  animation: float-gentle 3.4s ease-in-out infinite;
+}
+
+.animate-float-slow {
+  animation: float-slow 5.5s ease-in-out infinite;
+}
+
+.animate-pop-in {
+  animation: pop-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-wiggle-soft {
+  animation: wiggle-soft 0.45s ease-in-out;
+}
+
+.animate-bounce-hop {
+  animation: bounce-hop 1.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite;
+}
+
+.animate-shimmer-bar {
+  animation: shimmer-bar 1.3s ease-in-out infinite;
+}
+
+.animate-confetti-fall {
+  animation: confetti-fall 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Tactile storybook button shadow */
+.btn-tactile {
+  box-shadow: 0 4px 0 0 rgba(30, 41, 59, 0.16);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+}
+.btn-tactile:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 0 rgba(30, 41, 59, 0.18);
+}
+.btn-tactile:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 0 rgba(30, 41, 59, 0.14);
+}
+
+.btn-tactile-green {
+  box-shadow: 0 5px 0 0 #0F5C2C;
+}
+.btn-tactile-green:hover:not(:disabled) {
+  box-shadow: 0 6px 0 0 #0F5C2C;
+}
+.btn-tactile-green:active:not(:disabled) {
+  box-shadow: 0 1px 0 0 #0F5C2C;
+}
+
+.btn-tactile-amber {
+  box-shadow: 0 5px 0 0 #B45309;
+}
+.btn-tactile-amber:hover:not(:disabled) {
+  box-shadow: 0 6px 0 0 #B45309;
+}
+.btn-tactile-amber:active:not(:disabled) {
+  box-shadow: 0 1px 0 0 #B45309;
+}
+
+.btn-tactile-sky {
+  box-shadow: 0 5px 0 0 #0369A1;
+}
+.btn-tactile-sky:hover:not(:disabled) {
+  box-shadow: 0 6px 0 0 #0369A1;
+}
+.btn-tactile-sky:active:not(:disabled) {
+  box-shadow: 0 1px 0 0 #0369A1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-gentle,
+  .animate-float-slow,
+  .animate-bounce-hop,
+  .animate-shimmer-bar,
+  .animate-wiggle-soft,
+  .animate-pop-in,
+  .animate-confetti-fall {
+    animation: none !important;
+  }
+  .btn-tactile {
+    transition: background-color 140ms ease;
+  }
+}
